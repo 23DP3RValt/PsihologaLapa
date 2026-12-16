@@ -34,6 +34,17 @@ function combineDateTime(date, time) {
   return date && time ? `${date}T${time}` : ''
 }
 
+function formatEventDate(start, end) {
+  const startParts = start?.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}:\d{2})/)
+  const endParts = (end || start)?.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}:\d{2})/)
+  if (!startParts || !endParts) return '—'
+
+  const startDate = startParts.slice(1, 4).join('/')
+  const endDate = endParts.slice(1, 4).join('/')
+  const endLabel = startDate === endDate ? endParts[4] : `${endDate} ${endParts[4]}`
+  return `${startDate} ${startParts[4]}–${endLabel}`
+}
+
 const calendarOptions = ref({
   plugins: [dayGridPlugin, interactionPlugin],
   initialView: 'dayGridWeek',
@@ -316,7 +327,7 @@ onBeforeUnmount(() => {
 
     <div class="card table-card">
       <h2>Notikumu saraksts</h2>
-      <div class="table-frame">
+      <div class="table-frame" tabindex="0" role="region" aria-label="Notikumu saraksts">
       <table>
         <thead>
           <tr>
@@ -334,7 +345,7 @@ onBeforeUnmount(() => {
             <td data-label="#">{{ event.id }}</td>
             <td data-label="Nosaukums">{{ event.title }}</td>
             <td data-label="Veids">{{ event.event_type === 'petijums' ? 'Pētījums' : 'Konsultācija' }}</td>
-            <td data-label="Datums">{{ event.start }} - {{ event.end || event.start }}</td>
+            <td data-label="Datums">{{ formatEventDate(event.start, event.end) }}</td>
             <td data-label="Statuss">{{ event.is_booked ? 'Aizņemts' : 'Brīvs' }}</td>
             <td data-label="Klients">{{ event.client_name || '-' }}</td>
             <td data-label=""><button class="delete-button" @click="removeEvent(event.id)">Dzēst</button></td>
@@ -545,7 +556,8 @@ button {
 
 .table-frame {
   width: 100%;
-  overflow-x: auto;
+  max-height: 60vh;
+  overflow: auto;
   margin-top: 20px;
   border: 1px solid #eef2f7;
   border-radius: 12px;
@@ -558,6 +570,10 @@ table {
 }
 
 thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: white;
   text-align: left;
   padding: 12px;
   border-bottom: 2px solid rgba(34, 85, 179, 0.16);
@@ -614,7 +630,6 @@ tbody td {
   }
 
   .table-frame {
-    overflow: visible;
     border: none;
   }
 

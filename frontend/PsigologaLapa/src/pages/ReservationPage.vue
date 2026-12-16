@@ -134,7 +134,7 @@ onBeforeUnmount(() => {
       <section v-if="googleCalendarUrl" class="calendar-confirmation" role="status">
         <div>
           <strong>Rezervācija saglabāta!</strong>
-          <p>{{ bookedEventTitle }} ir pievienota tavam pieteikumam. Pievieno to Google Calendar un apstiprini tur.</p>
+          <p>{{ bookedEventTitle }} ir pievienota tavam pieteikumam. Pievieno to savam Google Calendar.</p>
         </div>
         <a :href="googleCalendarUrl" target="_blank" rel="noopener noreferrer">
           Pievienot Google Calendar
