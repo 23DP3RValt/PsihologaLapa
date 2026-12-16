@@ -16,7 +16,8 @@ class Event extends Model
         'event_type',
         'psychologist_id',
         'client_id',
-        'client_note'
+        'client_note',
+        'booking_status'
     ];
 
     protected $casts = [

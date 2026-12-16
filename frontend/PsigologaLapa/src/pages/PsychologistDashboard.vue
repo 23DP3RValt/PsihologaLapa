@@ -10,6 +10,9 @@ import api from '@/services/api'
 const authData = JSON.parse(localStorage.getItem('authUser') || '{}')
 const psychologist = authData.user || {}
 const events = ref([])
+const pendingEvents = computed(() => events.value.filter((event) => event.booking_status === 'pending'))
+const reviewingEvents = ref([])
+const reviewError = ref('')
 const showEventModal = ref(false)
 const selectedDate = ref('')
 const eventFormError = ref('')
@@ -90,8 +93,8 @@ const calendarOptions = ref({
 })
 
 const totalEvents = computed(() => events.value.length)
-const bookedEvents = computed(() => events.value.filter((event) => event.is_booked).length)
-const openEvents = computed(() => totalEvents.value - bookedEvents.value)
+const bookedEvents = computed(() => events.value.filter((event) => event.booking_status === 'approved' && event.is_booked).length)
+const openEvents = computed(() => events.value.filter((event) => !event.is_booked).length)
 const selectedDateLabel = computed(() => {
   if (!selectedDate.value) return ''
 
@@ -198,6 +201,20 @@ async function createEvent() {
   }
 }
 
+async function reviewBooking(id, decision) {
+  if (reviewingEvents.value.includes(id)) return
+  reviewingEvents.value.push(id)
+  reviewError.value = ''
+  try {
+    await api.post(`/events/${id}/review`, { decision })
+    await loadEvents()
+  } catch (e) {
+    reviewError.value = e.response?.data?.error || e.message || 'Neizdevās izskatīt pieteikumu.'
+  } finally {
+    reviewingEvents.value = reviewingEvents.value.filter((eventId) => eventId !== id)
+  }
+}
+
 async function removeEvent(id) {
   if (!window.confirm('Vai tiešām vēlies dzēst šo notikumu?')) {
     return
@@ -247,6 +264,24 @@ onBeforeUnmount(() => {
         </p>
       </div>
     </div>
+
+    <section class="card approvals-card" aria-labelledby="approvals-title">
+      <h2 id="approvals-title">Nodarbību apstiprināšana</h2>
+      <p v-if="reviewError" class="form-error" role="alert">{{ reviewError }}</p>
+      <p v-if="!pendingEvents.length">Nav pieteikumu, kas gaida apstiprinājumu.</p>
+      <div v-else class="approval-list">
+        <article v-for="event in pendingEvents" :key="event.id" class="approval-item">
+          <h3>{{ event.title }}</h3>
+          <p>{{ event.event_type === 'petijums' ? 'Pētījums' : 'Konsultācija' }} · {{ formatEventDate(event.start, event.end) }}</p>
+          <p><strong>Klients:</strong> {{ event.client_name || 'Nav norādīts' }}</p>
+          <p><strong>Klienta piezīme:</strong> {{ event.client_note || 'Nav piezīmes' }}</p>
+          <div class="approval-actions">
+            <button type="button" class="approve-button" :disabled="reviewingEvents.includes(event.id)" @click="reviewBooking(event.id, 'approved')">Apstiprināt</button>
+            <button type="button" :disabled="reviewingEvents.includes(event.id)" @click="reviewBooking(event.id, 'rejected')">Noraidīt</button>
+          </div>
+        </article>
+      </div>
+    </section>
 
     <div class="card calendar-card">
       <h2>Kalendārs</h2>
@@ -346,7 +381,7 @@ onBeforeUnmount(() => {
             <td data-label="Nosaukums">{{ event.title }}</td>
             <td data-label="Veids">{{ event.event_type === 'petijums' ? 'Pētījums' : 'Konsultācija' }}</td>
             <td data-label="Datums">{{ formatEventDate(event.start, event.end) }}</td>
-            <td data-label="Statuss">{{ event.is_booked ? 'Aizņemts' : 'Brīvs' }}</td>
+            <td data-label="Statuss">{{ event.booking_status === 'pending' ? 'Gaida apstiprinājumu' : event.is_booked ? 'Apstiprināts' : 'Brīvs' }}</td>
             <td data-label="Klients">{{ event.client_name || '-' }}</td>
             <td data-label=""><button class="delete-button" @click="removeEvent(event.id)">Dzēst</button></td>
           </tr>
@@ -370,6 +405,7 @@ onBeforeUnmount(() => {
 }
 
 .dashboard-card,
+.approvals-card,
 .table-card,
 .calendar-card,
 .event-modal {
@@ -383,6 +419,41 @@ onBeforeUnmount(() => {
 .calendar-card {
   display: grid;
   gap: 16px;
+}
+
+.approval-list {
+  display: grid;
+  gap: 16px;
+  max-height: 60vh;
+  overflow: auto;
+  margin-top: 16px;
+}
+
+.approval-item {
+  padding: 18px;
+  border: 1px solid #e5eaf0;
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+}
+
+.approval-item h3 {
+  margin: 0 0 10px;
+}
+
+.approval-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.approve-button {
+  background: #16783b;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: wait;
 }
 
 .event-modal-backdrop {
@@ -600,6 +671,7 @@ tbody td {
   }
 
   .dashboard-card,
+  .approvals-card,
   .table-card,
   .calendar-card,
   .event-modal {

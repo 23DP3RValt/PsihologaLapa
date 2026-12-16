@@ -58,7 +58,12 @@ const calendarOptions = ref({
     const eventType = event.extendedProps?.event_type || 'pasākums'
 
     if (booked) {
-      alert(`Šis ${eventType} jau ir aizņemts. Pieteicies: ${event.extendedProps?.client_name || '----'}`)
+      if (isClient) {
+        bookedEventTitle.value = event.title
+        googleCalendarUrl.value = createGoogleCalendarUrl(event)
+      } else {
+        alert(`Šis ${eventType} jau ir aizņemts.`)
+      }
       return
     }
 
@@ -77,7 +82,7 @@ const calendarOptions = ref({
         client_note: clientNote.trim() || null
       })
       bookedEventTitle.value = event.title
-      googleCalendarUrl.value = createGoogleCalendarUrl(event)
+      googleCalendarUrl.value = ''
       await loadEvents()
     } catch (e) {
       console.error('Signup failed:', e.response?.data || e.message)
@@ -130,20 +135,21 @@ onBeforeUnmount(() => {
   <div class="reservation-page">
     <div class="calendar-wrapper">
       <h2>Rezervē konsultāciju vai pētījumu</h2>
-      <p class="subtitle">Klikšķini uz pieejamā laika, lai pieteiktos. Pēc pieteikšanās tavs nodarbības laiks būs zaļš.</p>
-      <section v-if="googleCalendarUrl" class="calendar-confirmation" role="status">
+      <p class="subtitle">Klikšķini uz pieejamā laika, lai nosūtītu pieteikumu psihologam. Nodarbība parādīsies tavās konsultācijās pēc apstiprināšanas.</p>
+      <section v-if="bookedEventTitle" class="calendar-confirmation" role="status">
         <div>
-          <strong>Rezervācija saglabāta!</strong>
-          <p>{{ bookedEventTitle }} ir pievienota tavam pieteikumam. Pievieno to savam Google Calendar.</p>
+          <strong>{{ googleCalendarUrl ? 'Nodarbība apstiprināta' : 'Pieteikums nosūtīts!' }}</strong>
+          <p v-if="googleCalendarUrl">{{ bookedEventTitle }} vari pievienot savam Google Calendar.</p>
+          <p v-else>{{ bookedEventTitle }} gaida psihologa apstiprinājumu. Pēc apstiprināšanas nodarbība būs redzama tavās konsultācijās.</p>
         </div>
-        <a :href="googleCalendarUrl" target="_blank" rel="noopener noreferrer">
+        <a v-if="googleCalendarUrl" :href="googleCalendarUrl" target="_blank" rel="noopener noreferrer">
           Pievienot Google Calendar
         </a>
         <button
           type="button"
           class="dismiss-confirmation"
           aria-label="Aizvērt paziņojumu"
-          @click="googleCalendarUrl = ''"
+          @click="bookedEventTitle = ''; googleCalendarUrl = ''"
         >×</button>
       </section>
       <FullCalendar :options="calendarOptions" />

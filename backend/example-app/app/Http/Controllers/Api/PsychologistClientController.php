@@ -21,6 +21,7 @@ class PsychologistClientController extends Controller
         $signedEvents = Event::with(['client'])
             ->where('psychologist_id', $actor->id)
             ->whereNotNull('client_id')
+            ->where('booking_status', 'approved')
             ->orderByDesc('start')
             ->get();
 
@@ -109,6 +110,7 @@ class PsychologistClientController extends Controller
 
         $signedEvents = Event::with(['psychologist'])
             ->where('client_id', $actor->id)
+            ->where('booking_status', 'approved')
             ->orderByDesc('start')
             ->get();
 

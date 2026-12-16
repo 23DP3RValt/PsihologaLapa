@@ -22,7 +22,9 @@ class EventController extends Controller
             } elseif ($actor instanceof User) {
                 $query->where(function ($query) use ($actor) {
                     $query->whereNull('client_id')
-                        ->orWhere('client_id', $actor->id);
+                        ->orWhere(function ($query) use ($actor) {
+                            $query->where('client_id', $actor->id)->where('booking_status', 'approved');
+                        });
                 });
             } else {
                 $query->whereNull('client_id');
@@ -76,7 +78,8 @@ class EventController extends Controller
     {
         try {
             $actor = $request->user();
-        if (! $actor instanceof User) {
+            if (! $actor instanceof User) {
+                return response()->json(['error' => 'Only clients can sign up for events.'], 403);
             }
 
             $validated = $request->validate([
@@ -84,21 +87,48 @@ class EventController extends Controller
             ]);
 
             $event = Event::findOrFail($id);
-            if ($event->client_id) {
+            $reserved = Event::whereKey($event->id)->whereNull('client_id')->update([
+                'client_id' => $actor->id,
+                'client_note' => $validated['client_note'] ?? null,
+                'booking_status' => 'pending',
+            ]);
+            if (! $reserved) {
                 return response()->json(['error' => 'This event is already reserved.'], 409);
             }
 
-            $event->client_id = $actor->id;
-            $event->client_note = $validated['client_note'] ?? null;
-            $event->save();
-
-            return response()->json($event);
+            return response()->json($event->fresh());
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json(['errors' => $e->errors()], 422);
         } catch (\Exception $e) {
             \Log::error('Event signup error: ' . $e->getMessage());
             return response()->json(['error' => $e->getMessage()], 500);
         }
+    }
+
+    public function review(Request $request, $id)
+    {
+        $actor = $request->user();
+        if (! $actor instanceof Psychologist) {
+            return response()->json(['error' => 'Only psychologists can review bookings.'], 403);
+        }
+
+        $validated = $request->validate(['decision' => 'required|in:approved,rejected']);
+        $event = Event::findOrFail($id);
+        if ($event->psychologist_id !== $actor->id) {
+            return response()->json(['error' => 'You can only review your own events.'], 403);
+        }
+
+        $changes = $validated['decision'] === 'approved'
+            ? ['booking_status' => 'approved']
+            : ['booking_status' => null, 'client_id' => null, 'client_note' => null];
+
+        $updated = Event::whereKey($id)->where('booking_status', 'pending')
+            ->whereNotNull('client_id')->update($changes);
+        if (! $updated) {
+            return response()->json(['error' => 'Šis pieteikums jau ir izskatīts.'], 409);
+        }
+
+        return response()->json($event->fresh());
     }
 
     public function update(Request $request, $id)

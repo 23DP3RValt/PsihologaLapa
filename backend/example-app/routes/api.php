@@ -19,6 +19,7 @@ Route::post('/login', [AuthController::class, 'login']);
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/events', [EventController::class, 'store']);
     Route::post('/events/{id}/signup', [EventController::class, 'signup']);
+    Route::post('/events/{id}/review', [EventController::class, 'review']);
     Route::put('/events/{id}', [EventController::class, 'update']);
     Route::delete('/events/{id}', [EventController::class, 'destroy']);
     Route::post('/logout', [AuthController::class, 'logout']);

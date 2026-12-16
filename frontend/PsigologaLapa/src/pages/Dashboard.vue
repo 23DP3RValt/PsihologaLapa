@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onBeforeUnmount } from 'vue'
 import api from '@/services/api'
 
 const authData = JSON.parse(localStorage.getItem('authUser') || '{}')
@@ -7,6 +7,7 @@ const user = authData.user || {}
 const profile = ref(null)
 const loading = ref(false)
 const error = ref(null)
+let profileRefreshInterval
 
 const formatDateTime = (value) => {
   if (!value) return '-'
@@ -16,8 +17,8 @@ const formatDateTime = (value) => {
   })
 }
 
-const loadProfile = async () => {
-  loading.value = true
+const loadProfile = async (silent = false) => {
+  if (!silent) loading.value = true
   error.value = null
 
   try {
@@ -32,6 +33,17 @@ const loadProfile = async () => {
 
 onMounted(() => {
   loadProfile()
+  profileRefreshInterval = window.setInterval(() => loadProfile(true), 30000)
+  window.addEventListener('focus', refreshProfile)
+})
+
+function refreshProfile() {
+  loadProfile(true)
+}
+
+onBeforeUnmount(() => {
+  window.clearInterval(profileRefreshInterval)
+  window.removeEventListener('focus', refreshProfile)
 })
 </script>
 
