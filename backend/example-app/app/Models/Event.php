@@ -29,6 +29,7 @@ class Event extends Model
 
     protected $appends = [
         'is_booked',
+        'booking_deadline',
         'psychologist_name',
         'client_name'
     ];
@@ -46,6 +47,15 @@ class Event extends Model
     public function getIsBookedAttribute(): bool
     {
         return !empty($this->client_id);
+    }
+
+    public function getBookingDeadlineAttribute(): ?string
+    {
+        $start = $this->getRawOriginal('start');
+
+        return $start
+            ? \Carbon\Carbon::parse($start, 'Europe/Riga')->utc()->subHours(48)->toISOString()
+            : null;
     }
 
     public function getPsychologistNameAttribute(): ?string

@@ -72,6 +72,11 @@ const calendarOptions = ref({
       return
     }
 
+    if (!event.extendedProps.booking_deadline || Date.now() > Date.parse(event.extendedProps.booking_deadline)) {
+      alert('Nodarbībai jāpiesakās vismaz 2 dienas (48 stundas) pirms tās sākuma.')
+      return
+    }
+
     const clientNote = window.prompt('Pievieno piebildi pieteikumam (pēc izvēles):')
     if (clientNote === null) {
       return
@@ -94,13 +99,16 @@ const calendarOptions = ref({
 async function loadEvents(showError = true) {
   try {
     const events = await api.get('/events')
-    calendarOptions.value.events = events.map((e) => ({
+    calendarOptions.value.events = events
+      .filter((e) => e.is_booked || Date.now() <= Date.parse(e.booking_deadline))
+      .map((e) => ({
       id: String(e.id),
       title: `${e.title} (${e.event_type === 'petijums' ? 'Pētījums' : 'Konsultācija'})`,
       start: e.start,
       end: e.end || e.start,
       color: e.is_booked ? '#198754' : e.color || '#21A5AE',
       extendedProps: {
+        booking_deadline: e.booking_deadline,
         description: e.description,
         event_type: e.event_type,
         is_booked: e.is_booked,
@@ -135,7 +143,7 @@ onBeforeUnmount(() => {
   <div class="reservation-page">
     <div class="calendar-wrapper">
       <h2>Rezervē konsultāciju vai pētījumu</h2>
-      <p class="subtitle">Klikšķini uz pieejamā laika, lai nosūtītu pieteikumu psihologam. Nodarbība parādīsies tavās konsultācijās pēc apstiprināšanas.</p>
+      <p class="subtitle">Klikšķini uz pieejamā laika, lai nosūtītu pieteikumu psihologam. Piesakies vismaz 2 dienas (48 stundas) pirms nodarbības sākuma, lai psihologs varētu sagatavoties. Nodarbība parādīsies tavās konsultācijās pēc apstiprināšanas.</p>
       <section v-if="bookedEventTitle" class="calendar-confirmation" role="status">
         <div>
           <strong>{{ googleCalendarUrl ? 'Nodarbība apstiprināta' : 'Pieteikums nosūtīts!' }}</strong>

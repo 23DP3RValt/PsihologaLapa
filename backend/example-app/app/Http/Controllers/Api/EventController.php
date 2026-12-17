@@ -87,6 +87,11 @@ class EventController extends Controller
             ]);
 
             $event = Event::findOrFail($id);
+            if (! $event->booking_deadline || now()->gt(\Carbon\Carbon::parse($event->booking_deadline))) {
+                return response()->json([
+                    'error' => 'Nodarbībai jāpiesakās vismaz 2 dienas (48 stundas) pirms tās sākuma.',
+                ], 422);
+            }
             $reserved = Event::whereKey($event->id)->whereNull('client_id')->update([
                 'client_id' => $actor->id,
                 'client_note' => $validated['client_note'] ?? null,

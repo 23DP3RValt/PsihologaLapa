@@ -6,6 +6,7 @@ use App\Models\User;
 use Laravel\Sanctum\Sanctum;
 
 beforeEach(function () {
+    $this->travelTo(\Carbon\Carbon::parse('2026-12-16 09:00:00', 'Europe/Riga'));
     $this->psychologist = Psychologist::create([
         'name' => 'Psihologs', 'email' => 'psychologist@example.com',
         'password' => 'password', 'specialization' => 'Konsultācijas',
@@ -18,6 +19,28 @@ beforeEach(function () {
         'event_type' => 'konsultacija',
     ]);
 });
+
+it('requires at least 48 hours notice using Riga time', function ($seconds, $status) {
+    $start = now('Europe/Riga')->addSeconds($seconds);
+    $this->event->update([
+        'start' => $start->format('Y-m-d H:i:s'),
+        'end' => $start->copy()->addHour()->format('Y-m-d H:i:s'),
+    ]);
+    Sanctum::actingAs($this->client);
+    $this->postJson("/api/events/{$this->event->id}/signup")->assertStatus($status);
+    if ($status === 422) {
+        expect($this->event->fresh()->client_id)->toBeNull();
+        expect($this->event->fresh()->booking_status)->toBeNull();
+    } else {
+        expect($this->event->fresh()->booking_status)->toBe('pending');
+    }
+})->with([
+    'more than 48 hours' => [48 * 3600 + 1, 200],
+    'exactly 48 hours' => [48 * 3600, 200],
+    'one second too late' => [48 * 3600 - 1, 422],
+    'tomorrow' => [24 * 3600, 422],
+    'past event' => [-3600, 422],
+]);
 
 it('holds a pending booking until its psychologist approves it', function () {
     Sanctum::actingAs($this->client);
